@@ -4,7 +4,7 @@ import {
   ArrowRightLeft, Bell, BookOpen, CalendarClock, CalendarDays,
   CalendarOff, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Clock,
   Database, FileCheck2, FileClock, FileText, Gift, Headset, LayoutDashboard, LayoutGrid,
-  LoaderCircle, Mail, Megaphone, Menu, PanelLeftClose, PanelLeftOpen, Plane, Route, Search,
+  LoaderCircle, Mail, Megaphone, Menu, Plane, Route, Search,
   ArrowDown, ArrowUp, Building2, Pencil, Settings, ShieldCheck, TrendingUp, UserPlus, X,
   UserCheck, UserRound, Users, Wrench,
 } from 'lucide-react';
@@ -516,8 +516,8 @@ export default function App() {
 
   const labelMotion = {
     animate: { opacity: rail ? 0 : 1 },
-    transition: { duration: rail ? 0.07 : 0.14, delay: rail ? 0 : 0.12 },
-    style: { overflow: 'hidden' },
+    transition: reduceMotion ? { duration: 0 } : { duration: rail ? 0.07 : 0.12, delay: rail ? 0 : 0.12 },
+    style: { overflow: 'hidden', whiteSpace: 'nowrap', pointerEvents: rail ? 'none' : 'auto' },
   };
 
   const navGroup = (title, items) => (
@@ -527,12 +527,11 @@ export default function App() {
         <button
           key={label} type="button" title={label} aria-label={label}
           className={`navitem ${active === label ? 'active' : ''}`}
-          style={rail ? { justifyContent: 'center', padding: 0 } : undefined}
           onClick={() => openNav(label)}
         >
           <I icon={Icon} />
-          {!rail && <motion.span {...labelMotion}>{label}</motion.span>}
-          {!rail && count ? <em>{count}</em> : null}
+          <motion.span {...labelMotion} aria-hidden={rail}>{label}</motion.span>
+          {count ? <motion.em {...labelMotion} aria-hidden={rail}>{count}</motion.em> : null}
         </button>
       ))}
     </div>
@@ -686,49 +685,58 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="shell" onClick={() => panel && setPanel(null)}>
-        <motion.aside
-          className="sidebar"
-          animate={{ width: rail ? 64 : 248, paddingLeft: rail ? 10 : 12, paddingRight: rail ? 10 : 12 }}
-          transition={{ duration: 0.2, ease: [0.2, 0, 0, 1], delay: rail ? 0.08 : 0 }}
+        <motion.div
+          className="sidebar-wrap"
+          animate={{ width: rail ? 64 : 248 }}
+          transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 30, mass: 0.9, delay: rail ? 0.07 : 0 }}
         >
+        <aside className="sidebar">
           <button type="button" className="brand" title="PeopleDesk home" aria-label="PeopleDesk home"
             onClick={() => { setPage('overview'); setActive('Dashboard'); }}
-            style={{ border: 0, background: 'none', cursor: 'pointer', width: '100%', justifyContent: rail ? 'center' : 'flex-start' }}>
-            <motion.span animate={{ width: rail ? 27 : 123 }} transition={{ duration: 0.2, ease: [0.2, 0, 0, 1], delay: rail ? 0.08 : 0 }}
+            style={{ border: 0, background: 'none', cursor: 'pointer', width: '100%', justifyContent: 'flex-start' }}>
+            <motion.span animate={{ width: rail ? 27 : 123 }} transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 30, mass: 0.9, delay: rail ? 0.07 : 0 }}
               style={{ display: 'block', overflow: 'hidden', height: 24, flex: 'none' }}>
               <img src={logoUrl} alt="PeopleDesk" style={{ height: 24, width: 'auto', display: 'block' }} />
             </motion.span>
           </button>
-          <button type="button" className="org" title="Akij Resource" style={rail ? { justifyContent: 'center', padding: '9px 0' } : undefined}
+          <button type="button" className="org" title="Akij Resource"
             onClick={(e) => { e.stopPropagation(); setPanel(panel === 'org' ? null : 'org'); }}>
             <span className="avatar">AR</span>
-            {!rail && <motion.div {...labelMotion}><b>Akij Resource</b><small>Viewing organisation</small></motion.div>}
+            <motion.div {...labelMotion} aria-hidden={rail}><b>Akij Resource</b><small>Viewing organisation</small></motion.div>
           </button>
           {navGroup('My Work', MY_WORK)}
           {navGroup('All Modules', MODULES)}
           <div className="sidefoot">
-            <button type="button" className="userrow" title="Employee account" style={rail ? { justifyContent: 'center' } : undefined}
+            <button type="button" className="userrow" title="Employee account"
               onClick={(e) => { e.stopPropagation(); setPanel(panel === 'user' ? null : 'user'); }}>
               <span className="avatar">A</span>
-              {!rail && <motion.div {...labelMotion}><b>Employee account</b><small>PeopleDesk</small></motion.div>}
+              <motion.div {...labelMotion} aria-hidden={rail}><b>Employee account</b><small>PeopleDesk</small></motion.div>
             </button>
           </div>
-        </motion.aside>
+        </aside>
+        <motion.button
+          type="button"
+          className="edge-toggle"
+          aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!rail}
+          title={rail ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
+          onClick={(e) => { e.stopPropagation(); setCollapsed(!collapsed); }}
+          whileHover={reduceMotion ? undefined : { scale: 1.1 }}
+          whileTap={reduceMotion ? undefined : { scale: 0.94 }}
+          transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }}
+        >
+          <motion.span
+            className="edge-toggle-icon"
+            animate={{ rotate: rail ? 0 : 180 }}
+            transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 26 }}
+          >
+            <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+          </motion.span>
+        </motion.button>
+        </motion.div>
 
         <div className="main">
           <header className="topbar">
-            <button type="button" className="iconbtn" aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
-              title={rail ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'} onClick={() => setCollapsed(!collapsed)}>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span key={rail ? 'open' : 'close'} className="toggle-icon"
-                  initial={{ opacity: 0, rotate: rail ? -35 : 35, x: rail ? -4 : 4 }}
-                  animate={{ opacity: 1, rotate: 0, x: 0 }}
-                  exit={{ opacity: 0, rotate: rail ? 35 : -35, x: rail ? 4 : -4 }}
-                  transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}>
-                  <I icon={rail ? PanelLeftOpen : PanelLeftClose} />
-                </motion.span>
-              </AnimatePresence>
-            </button>
             <h1>{page === 'overview' ? 'Overview' : page === 'dashboard' ? 'Dashboard' : page}</h1>
             <motion.label className="search" animate={{ width: searchFocused ? 340 : 280 }} transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}>
               <I icon={Search} />
