@@ -5,7 +5,7 @@ import {
   CalendarOff, CalendarPlus, Check, ChevronLeft, ChevronRight, ClipboardCheck, Clock,
   Database, FileCheck2, FileClock, FileText, Gift, Headset, LayoutDashboard, LayoutGrid,
   LoaderCircle, Mail, Megaphone, Menu, PanelLeftClose, PanelLeftOpen, Plane, Route, Search,
-  Settings, ShieldCheck, TrendingUp,
+  ArrowDown, ArrowUp, Building2, Pencil, Settings, ShieldCheck, TrendingUp, UserPlus, X,
   UserCheck, UserRound, Users, Wrench,
 } from 'lucide-react';
 import logoUrl from './peopledesk-logo.svg';
@@ -91,6 +91,222 @@ function HoldToReject({ onReject }) {
       <span className="hold-fill" style={{ transform: `scaleX(${progress})` }} />
       <span className="hold-label">Hold to reject</span>
     </button>
+  );
+}
+
+
+const SBUS = ['Akij Resource', 'Akij Ispat', 'Akij Cement', 'Akij Essential', 'Akij Agro Feed'];
+const EMPLOYEES = [
+  { enroll: '540112', code: 'AR-0112', name: 'Rahim Uddin', type: 'Permanent', login: 'rahim.uddin', mobile: '017XX-XXX112', status: 'Active', sbu: 'Akij Resource', dept: 'Information Technology', role: 'Senior Officer', roles: ['ESS User', 'IT Support Viewer'] },
+  { enroll: '540218', code: 'AR-0218', name: 'Fatema Khatun', type: 'Permanent', login: 'fatema.khatun', mobile: '018XX-XXX218', status: 'Active', sbu: 'Akij Resource', dept: 'Human Resources', role: 'Officer', roles: ['ESS User', 'HR Viewer'] },
+  { enroll: '541305', code: 'AI-1305', name: 'Tanvir Hasan', type: 'Permanent', login: 'tanvir.hasan', mobile: '019XX-XXX305', status: 'Active', sbu: 'Akij Ispat', dept: 'Production', role: 'Assistant Manager', roles: ['ESS User', 'Approver'] },
+  { enroll: '541476', code: 'AI-1476', name: 'Sharmin Akter', type: 'Contractual', login: 'sharmin.akter', mobile: '016XX-XXX476', status: 'Inactive', sbu: 'Akij Ispat', dept: 'Quality Control', role: 'Executive', roles: ['ESS User'] },
+  { enroll: '542090', code: 'AC-2090', name: 'Mahmudul Karim', type: 'Permanent', login: 'mahmudul.karim', mobile: '017XX-XXX090', status: 'Active', sbu: 'Akij Cement', dept: 'Sales', role: 'Manager', roles: ['ESS User', 'Approver', 'Report Viewer'] },
+  { enroll: '542233', code: 'AC-2233', name: 'Nusrat Jahan', type: 'Permanent', login: 'nusrat.jahan', mobile: '018XX-XXX233', status: 'Active', sbu: 'Akij Cement', dept: 'Finance', role: 'Senior Executive', roles: ['ESS User', 'Finance Viewer'] },
+  { enroll: '543517', code: 'AE-3517', name: 'Ariful Islam', type: 'Permanent', login: 'ariful.islam', mobile: '019XX-XXX517', status: 'Active', sbu: 'Akij Essential', dept: 'Supply Chain', role: 'Officer', roles: ['ESS User'] },
+  { enroll: '543642', code: 'AE-3642', name: 'Sadia Rahman', type: 'Probation', login: 'sadia.rahman', mobile: '015XX-XXX642', status: 'Active', sbu: 'Akij Essential', dept: 'Marketing', role: 'Executive', roles: ['ESS User'] },
+  { enroll: '544801', code: 'AF-4801', name: 'Jahidul Alam', type: 'Permanent', login: 'jahidul.alam', mobile: '017XX-XXX801', status: 'Inactive', sbu: 'Akij Agro Feed', dept: 'Operations', role: 'Supervisor', roles: ['ESS User'] },
+  { enroll: '544956', code: 'AF-4956', name: 'Mitu Rani Das', type: 'Permanent', login: 'mitu.das', mobile: '018XX-XXX956', status: 'Active', sbu: 'Akij Agro Feed', dept: 'Accounts', role: 'Senior Officer', roles: ['ESS User', 'Report Viewer'] },
+  { enroll: '545120', code: 'AR-5120', name: 'Kamrul Hasan', type: 'Contractual', login: 'kamrul.hasan', mobile: '016XX-XXX120', status: 'Active', sbu: 'Akij Resource', dept: 'Administration', role: 'Executive', roles: ['ESS User', 'Admin Viewer'] },
+  { enroll: '545388', code: 'AI-5388', name: 'Roksana Parvin', type: 'Permanent', login: 'roksana.parvin', mobile: '019XX-XXX388', status: 'Active', sbu: 'Akij Ispat', dept: 'Maintenance', role: 'Engineer', roles: ['ESS User'] },
+  { enroll: '545604', code: 'AC-5604', name: 'Sohel Rana', type: 'Probation', login: 'sohel.rana', mobile: '015XX-XXX604', status: 'Inactive', sbu: 'Akij Cement', dept: 'Logistics', role: 'Officer', roles: ['ESS User'] },
+  { enroll: '545777', code: 'AE-5777', name: 'Farhana Islam', type: 'Permanent', login: 'farhana.islam', mobile: '017XX-XXX777', status: 'Active', sbu: 'Akij Essential', dept: 'Customer Care', role: 'Team Lead', roles: ['ESS User', 'Approver'] },
+];
+const initials = (name) => name.split(' ').map((w) => w[0]).slice(0, 2).join('');
+
+function AdministrationPage({ toast }) {
+  const [section, setSection] = useState('Users Info');
+  const [query, setQuery] = useState('');
+  const [sbu, setSbu] = useState('All SBUs');
+  const [status, setStatus] = useState('All');
+  const [sortKey, setSortKey] = useState('enroll');
+  const [sortDir, setSortDir] = useState(1);
+  const [pageNum, setPageNum] = useState(1);
+  const [selected, setSelected] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const rows = EMPLOYEES.filter((e) =>
+      (sbu === 'All SBUs' || e.sbu === sbu) &&
+      (status === 'All' || e.status === status) &&
+      (!q || [e.enroll, e.name, e.mobile, e.login, e.code].join(' ').toLowerCase().includes(q)));
+    return [...rows].sort((a, b) => String(a[sortKey]).localeCompare(String(b[sortKey])) * sortDir);
+  }, [query, sbu, status, sortKey, sortDir]);
+  const pages = Math.max(1, Math.ceil(filtered.length / 10));
+  const safePage = Math.min(pageNum, pages);
+  const pageRows = filtered.slice((safePage - 1) * 10, safePage * 10);
+  const isFiltered = query || sbu !== 'All SBUs' || status !== 'All';
+  const clear = () => { setQuery(''); setSbu('All SBUs'); setStatus('All'); setPageNum(1); };
+  const sortBy = (key) => { if (sortKey === key) setSortDir(-sortDir); else { setSortKey(key); setSortDir(1); } };
+  const sortIcon = (key) => sortKey === key ? <I icon={sortDir === 1 ? ArrowUp : ArrowDown} size={13} /> : null;
+  useEffect(() => { setPageNum(1); }, [query, sbu, status]);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') { setSelected(null); setAdding(false); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  return (
+    <div className="admin-layout">
+      <motion.aside className="card admin-menu" variants={item} initial="hidden" animate="show" aria-label="Administration menu">
+        <div className="glabel" style={{ paddingLeft: 10 }}>Role Management</div>
+        {['Users Info', 'User Role Extension', 'User Role Manager'].map((label) => (
+          <button key={label} type="button" className={`navitem ${section === label ? 'active' : ''}`}
+            aria-current={section === label ? 'page' : undefined} onClick={() => setSection(label)}>
+            <I icon={label === 'Users Info' ? Users : label === 'User Role Extension' ? ArrowRightLeft : ShieldCheck} />
+            <span>{label}</span>
+          </button>
+        ))}
+        <p className="admin-menu-note">Search works across every SBU. You do not need to select an SBU first, enroll numbers are unique.</p>
+      </motion.aside>
+
+      <div className="admin-main">
+        {section !== 'Users Info' ? (
+          <motion.div className="card placeholder" variants={item} initial="hidden" animate="show">
+            <span className="tileicon"><I icon={ShieldCheck} size={22} /></span>
+            <h2>{section}</h2>
+            <p>Coming in next step. Users Info is being redesigned first, this section follows after your review.</p>
+            <div className="btnrow" style={{ justifyContent: 'flex-start' }}>
+              <button className="btn primary" onClick={() => setSection('Users Info')}>Back to Users Info</button>
+            </div>
+          </motion.div>
+        ) : (
+          <>
+            <motion.div className="card admin-hero" variants={item} initial="hidden" animate="show">
+              <div className="cardhead">
+                <h2><I icon={Users} />Users Info</h2><span className="spacer" />
+                <button type="button" className="btn primary admin-add" onClick={() => setAdding(true)}>
+                  <I icon={UserPlus} size={16} />Add User
+                </button>
+              </div>
+              <label className="hero-search">
+                <I icon={Search} size={20} />
+                <input aria-label="Search employees across all SBUs" placeholder="Search by enroll, name or mobile, across all SBUs"
+                  value={query} onChange={(e) => setQuery(e.target.value)} />
+                {query && <button type="button" className="iconbtn" aria-label="Clear search" onClick={() => setQuery('')}><I icon={X} size={16} /></button>}
+              </label>
+              <div className="admin-filters">
+                <div className="sbu-chips" role="group" aria-label="Filter by SBU (optional)">
+                  <span className="filter-label"><I icon={Building2} size={15} />SBU (optional)</span>
+                  {['All SBUs', ...SBUS].map((option) => (
+                    <button key={option} type="button" aria-pressed={sbu === option}
+                      className={`chip ${sbu === option ? 'on' : ''}`} onClick={() => setSbu(option)}>{option}</button>
+                  ))}
+                </div>
+                <Seg options={['All', 'Active', 'Inactive']} value={status} onChange={setStatus} />
+                {isFiltered && <button type="button" className="link" onClick={clear}>Clear filters</button>}
+              </div>
+            </motion.div>
+
+            <motion.div className="card admin-table-card" variants={item} initial="hidden" animate="show">
+              <div className="admin-count" aria-live="polite">Showing {pageRows.length} of {filtered.length} employees{filtered.length !== EMPLOYEES.length ? ` (filtered from ${EMPLOYEES.length})` : ''}</div>
+              {filtered.length === 0 ? (
+                <div className="empty-state">
+                  <span className="tileicon"><I icon={Search} size={22} /></span>
+                  <h3>No employee found{query ? ` for '${query}'` : ''}</h3>
+                  <p>Check the enroll number, or clear the SBU/status filters. Search already covers every SBU, so no SBU selection is needed.</p>
+                  <button type="button" className="btn primary" onClick={clear}>Clear filters</button>
+                </div>
+              ) : (
+                <>
+                  <div className="table-scroll">
+                    <table className="admin-table">
+                      <thead><tr>
+                        <th><button type="button" className="sort-btn" onClick={() => sortBy('enroll')}>Enroll {sortIcon('enroll')}</button></th>
+                        <th><button type="button" className="sort-btn" onClick={() => sortBy('name')}>Employee {sortIcon('name')}</button></th>
+                        <th>SBU</th><th>Type</th><th>Login ID</th><th>Mobile</th><th>Status</th><th>Action</th>
+                      </tr></thead>
+                      <tbody>
+                        <AnimatePresence initial={false}>
+                          {pageRows.map((e) => (
+                            <motion.tr key={e.enroll} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                              transition={{ duration: 0.16 }} onClick={() => setSelected(e)} className="admin-row">
+                              <td><b>{e.enroll}</b><small className="cell-sub">{e.code}</small></td>
+                              <td><span className="emp-cell"><span className="avatar">{initials(e.name)}</span>
+                                <span><b>{e.name}</b><small>{e.role}, {e.dept}</small></span></span></td>
+                              <td>{e.sbu}</td><td>{e.type}</td><td>{e.login}</td><td>{e.mobile}</td>
+                              <td><span className={`pill ${e.status === 'Active' ? 'approved' : 'offday'}`}>{e.status}</span></td>
+                              <td><button type="button" className="btn edit-btn" aria-label={`Edit ${e.name}`}
+                                onClick={(ev) => { ev.stopPropagation(); setSelected(e); }}>
+                                <I icon={Pencil} size={15} />Edit</button></td>
+                            </motion.tr>
+                          ))}
+                        </AnimatePresence>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="pagination">
+                    <span>Page {safePage} of {pages}</span>
+                    <div className="page-btns">
+                      <button type="button" className="monthnav-btn" aria-label="Previous page" disabled={safePage === 1}
+                        onClick={() => setPageNum(safePage - 1)}><I icon={ChevronLeft} /></button>
+                      {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
+                        <button key={p} type="button" aria-label={`Page ${p}`} aria-current={p === safePage ? 'page' : undefined}
+                          className={`page-num ${p === safePage ? 'on' : ''}`} onClick={() => setPageNum(p)}>{p}</button>
+                      ))}
+                      <button type="button" className="monthnav-btn" aria-label="Next page" disabled={safePage === pages}
+                        onClick={() => setPageNum(safePage + 1)}><I icon={ChevronRight} /></button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </>
+        )}
+      </div>
+
+      <AnimatePresence>
+        {selected && (
+          <>
+            <motion.div className="drawer-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setSelected(null)} />
+            <motion.aside className="drawer" role="dialog" aria-label={`Employee ${selected.name}`}
+              initial={{ x: 440 }} animate={{ x: 0 }} exit={{ x: 440 }} transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}>
+              <div className="drawer-head">
+                <span className="avatar big">{initials(selected.name)}</span>
+                <div><h3>{selected.name}</h3><p>{selected.role}, {selected.dept}</p></div>
+                <button type="button" className="iconbtn" aria-label="Close details" onClick={() => setSelected(null)}><I icon={X} /></button>
+              </div>
+              <div className="detail-grid">
+                {[['Enroll', selected.enroll], ['Employee code', selected.code], ['SBU', selected.sbu], ['Type', selected.type],
+                  ['Login ID', selected.login], ['Mobile', selected.mobile], ['Status', selected.status]].map(([k, v]) => (
+                  <div key={k}><small>{k}</small><b>{v}</b></div>
+                ))}
+              </div>
+              <h4>Roles</h4>
+              <div className="role-chips">{selected.roles.map((r) => <span key={r} className="chip on">{r}</span>)}</div>
+              <h4>Edit employee</h4>
+              <Field label="Name"><input defaultValue={selected.name} /></Field>
+              <Field label="Mobile"><input defaultValue={selected.mobile} /></Field>
+              <Field label="Login ID"><input defaultValue={selected.login} /></Field>
+              <div className="btnrow">
+                <button type="button" className="btn" onClick={() => setSelected(null)}>Close</button>
+                <button type="button" className="btn primary" onClick={() => toast('Prototype: saving disabled, nothing was changed')}>Save changes</button>
+              </div>
+              <p className="prototype-note">Prototype only. Saving is disabled, no employee data is changed.</p>
+            </motion.aside>
+          </>
+        )}
+        {adding && (
+          <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={(e) => { if (e.target === e.currentTarget) setAdding(false); }}>
+            <motion.div className="modal" role="dialog" aria-label="Add user" initial={{ opacity: 0, y: 14, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98 }} transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}>
+              <h3>Add User</h3><p>Enroll is unique across all SBUs, so the new user is searchable everywhere immediately.</p>
+              <Field label="Enroll"><input placeholder="6-digit enroll number" inputMode="numeric" /></Field>
+              <Field label="Name"><input placeholder="Employee name" /></Field>
+              <Field label="Mobile"><input placeholder="01XXX-XXXXXX" /></Field>
+              <Field label="SBU">
+                <div className="sbu-chips">{SBUS.map((s) => <button key={s} type="button" className="chip" onClick={() => toast(s)}>{s}</button>)}</div>
+              </Field>
+              <div className="btnrow">
+                <button type="button" className="btn" onClick={() => setAdding(false)}>Cancel</button>
+                <button type="button" className="btn primary" onClick={() => { setAdding(false); toast('Prototype: user not saved, nothing was changed'); }}>Add user</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -464,7 +680,8 @@ export default function App() {
                 </motion.section>
               </>
             )}
-            {page !== 'overview' && page !== 'dashboard' && (
+            {page === 'Administration' && <AdministrationPage toast={toast} />}
+            {page !== 'overview' && page !== 'dashboard' && page !== 'Administration' && (
               <motion.div className="card placeholder" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
                 <span className="tileicon"><I icon={LayoutGrid} size={22} /></span>
                 <h2>{page}</h2>
