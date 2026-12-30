@@ -644,7 +644,7 @@ export default function App() {
         ))}
       </>
     );
-    if (panel === 'user') return (
+    if (panel === 'user' || panel === 'profile') return (
       <>
         <h3>Employee account</h3>
         {[['My profile', 'Joining and confirmation dates'], ['Change password', 'Keep your account safe'], ['Log out', 'Sign out of PeopleDesk']].map(([t, s]) => (
@@ -754,11 +754,14 @@ export default function App() {
             <button type="button" className="support" onClick={() => setModal('Service Request')}>
               <I icon={Headset} /><span>Support</span>
             </button>
-            <button type="button" className="iconbtn" aria-label="Notifications" title="Notifications"
+            <button type="button" className="iconbtn bell-btn" aria-label={badge > 0 ? `Notifications, ${badge} unread` : 'Notifications'} title="Notifications"
               onClick={(e) => { e.stopPropagation(); setPanel(panel === 'notif' ? null : 'notif'); }}>
               <I icon={Bell} />
-              {badge > 0 && <span className="badge">{badge}</span>}
+              {badge > 0 && <span className="badge" aria-hidden="true">{badge}</span>}
             </button>
+            <span className="topbar-divider" aria-hidden="true" />
+            <button type="button" className="profile-avatar" aria-label="Employee account" title="Employee account"
+              onClick={(e) => { e.stopPropagation(); setPanel(panel === 'profile' ? null : 'profile'); }}>A</button>
           </header>
 
           <main className={`content ${page === 'Administration' ? 'content-wide' : ''}`}>
