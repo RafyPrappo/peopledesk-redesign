@@ -96,6 +96,28 @@ body.collapsed .navitem{justify-content:center;padding:0}body.collapsed .org{jus
 @media(max-width:900px){.sidebar{width:64px;padding:16px 10px}.navitem span,.glabel,.org div,.userrow div,.navitem em,.brand svg{display:none}.navitem{justify-content:center;padding:0}.org{justify-content:center;padding:9px 0}.content{padding:16px}.topbar{padding:0 14px}.support span{display:none}.kpis,.actions{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.kpis,.actions{grid-template-columns:1fr}.cell{min-height:44px;padding:5px 4px}.pill{font-size:9.5px;padding:2px 5px}.selected{gap:14px}td,th{padding:8px 3px;font-size:12.5px}.card{padding:15px 14px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.panel{position:fixed;top:64px;right:20px;width:360px;max-width:92vw;background:#fff;border:1px solid #DFE5DF;border-radius:14px;box-shadow:0 18px 50px rgba(20,40,25,.18);padding:16px;z-index:60;opacity:0;transform:translateY(-6px);pointer-events:none;transition:.16s ease}
+.panel.open{opacity:1;transform:none;pointer-events:auto}
+.panel h3{margin:0 0 10px;font-size:15px}
+.overlay{position:fixed;inset:0;background:rgba(18,30,20,.45);display:none;align-items:center;justify-content:center;z-index:70;padding:18px}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:16px;width:520px;max-width:96vw;max-height:90vh;overflow:auto;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.25)}
+.modal h3{margin:0 0 4px;font-size:18px}.modal p{color:#66736A;margin:0 0 14px;font-size:13.5px}
+.field{margin-bottom:12px}.field label{display:block;font-size:12.5px;font-weight:650;margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;height:38px;border:1px solid #D5DBD6;border-radius:8px;padding:0 11px;font:inherit;background:#fff}
+.field textarea{height:76px;padding:9px 11px;resize:vertical}
+.btnrow{display:flex;gap:9px;justify-content:flex-end;margin-top:16px}
+.btn{height:38px;padding:0 16px;border-radius:8px;border:1px solid #D5DBD6;background:#fff;font:inherit;font-weight:650;cursor:pointer}
+.btn.primary{background:#1F7A3D;border-color:#1F7A3D;color:#fff}
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,16px);background:#17211A;color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:.2s ease;z-index:90}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.cell{cursor:pointer}.cell:hover{border-color:#9CC7A8}.cell.sel{outline:2px solid #1F7A3D;outline-offset:-2px}
+.navitem,.action,.lrow{cursor:pointer}
+.searchwrap{position:relative}
+.results{position:absolute;top:44px;right:0;width:320px;background:#fff;border:1px solid #DFE5DF;border-radius:12px;box-shadow:0 18px 50px rgba(20,40,25,.16);padding:6px;z-index:60;display:none}
+.results.open{display:block}.results button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:8px;font:inherit;cursor:pointer}
+.results button:hover{background:#EEF6F0}
 </style></head><body>
 <div class="shell">
 <aside class="sidebar">
@@ -945,4 +967,60 @@ document.getElementById('toggle').addEventListener('click',toggle);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='b'){e.preventDefault();toggle()}});
 document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',e=>{if(e.target.tagName==='BUTTON'){s.querySelectorAll('button').forEach(x=>x.classList.remove('on'));e.target.classList.add('on')}));
 requestAnimationFrame(()=>document.querySelectorAll('.fill').forEach(el=>el.style.width=el.dataset.w+'%'));
+</script>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function toast(m){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.append(t)}t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600)}
+function panel(id,html){let p=document.getElementById(id);if(!p){p=document.createElement('div');p.id=id;p.className='panel';document.body.append(p)}p.innerHTML=html;const was=p.classList.contains('open');$$('.panel').forEach(x=>x.classList.remove('open'));if(!was)p.classList.add('open');return p}
+document.addEventListener('click',e=>{if(!e.target.closest('.panel,.support,.org,.userrow')&&!e.target.closest('.lucide-bell'))$$('.panel').forEach(x=>x.classList.remove('open'))});
+function modal(title,sub,fields,submit){let o=$('.overlay');if(!o){o=document.createElement('div');o.className='overlay';document.body.append(o)}
+o.innerHTML=`<div class="modal"><h3>${title}</h3><p>${sub}</p>${fields}<div class="btnrow"><button class="btn" id="mcancel">Cancel</button><button class="btn primary" id="msubmit">${submit}</button></div></div>`;
+o.classList.add('open');o.onclick=e=>{if(e.target===o)o.classList.remove('open')};
+$('#mcancel').onclick=()=>o.classList.remove('open');
+$('#msubmit').onclick=()=>{o.classList.remove('open');toast(submit+' submitted successfully')};}
+const F=(l,inner)=>`<div class="field"><label>${l}</label>${inner}</div>`;
+const forms={
+'Apply for Leave':()=>modal('Apply for Leave','Casual leave balance: 0 days remaining. You can still prepare a request.',F('Leave type','<select><option>Casual Leave</option><option>Sick Leave</option><option>Earned Leave</option></select>')+F('From date','<input type="date" value="2027-01-05">')+F('To date','<input type="date" value="2027-01-06">')+F('Reason','<textarea placeholder="Write the reason"></textarea>'),'Submit leave request'),
+'Movement':()=>modal('Movement Request','Official duty outside the office.',F('Date','<input type="date" value="2026-12-31">')+F('Place','<input placeholder="Where are you going?">')+F('Purpose','<textarea placeholder="Purpose of visit"></textarea>'),'Submit movement request'),
+'Service Request':()=>modal('Service Request','IT and admin help.',F('Category','<select><option>IT Support</option><option>Admin</option><option>HR</option></select>')+F('Problem','<textarea placeholder="Describe the problem"></textarea>'),'Submit service request'),
+'Approval':()=>modal('Approval','7 requests waiting for you. Oldest first.',['Leave approval, 2 days waiting','Movement approval, 1 day waiting','Attendance correction, today'].map(x=>`<div class="lrow"><div><b>${x.split(',')[0]}</b><small>${x.split(',')[1]}</small></div><span style="margin-left:auto;display:flex;gap:6px"><button class="btn" onclick="this.closest('.lrow').remove();toast('Approved')">Approve</button><button class="btn" onclick="this.closest('.lrow').remove();toast('Rejected')">Reject</button></span></div>`).join(''),'Done'),
+'Employee Benefits':()=>modal('Employee Benefits','Partner offers for Akij employees, up to 50% discount.',['Hotels and resorts','Health and wellness','Fitness and sports','Fashion and lifestyle','Restaurants and cafes'].map(x=>`<div class="lrow"><div><b>${x}</b><small>Tap a category in the live system to see offers</small></div></div>`).join(''),'Close')};
+// nav + quick actions
+$$('.navitem').forEach(n=>n.addEventListener('click',()=>{const label=n.textContent.trim().replace(/\d+$/,'').trim();
+$$('.navitem').forEach(x=>x.classList.remove('active'));n.classList.add('active');
+if(label==='Dashboard'){window.scrollTo({top:0,behavior:'smooth'});return}
+if(forms[label]){forms[label]();return}
+modal(label,'This module opens here in the redesign. Existing features stay, grouped in plain words.',`<div class="lrow"><div><b>${label} home</b><small>Overview, requests and reports for this module</small></div></div><div class="lrow"><div><b>New request</b><small>Start a request without hunting menus</small></div></div><div class="lrow"><div><b>History</b><small>Your previous records in this module</small></div></div>`,'Close')}));
+$$('.action').forEach(a=>a.addEventListener('click',()=>{const label=a.querySelector('b').textContent.trim();if(forms[label])forms[label]()}));
+// bell, support, org, profile
+const bell=document.querySelector('.lucide-bell')?.closest('button,a');if(bell)bell.addEventListener('click',e=>{e.stopPropagation();panel('notif',`<h3>Notifications</h3>${['Approval waiting: leave request','Notice: Holiday Notice published','Service request updated by IT'].map(x=>`<div class="lrow"><div><b>${x.split(':')[0]}</b><small>${x.split(':')[1]||''}</small></div></div>`).join('')}<button class="btn" style="width:100%;margin-top:8px" onclick="document.querySelector('.badge').style.display='none';toast('All notifications marked read')">Mark all read</button>`)});
+const sup=$('.support');if(sup)sup.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();forms['Service Request']()});
+const org=$('.org');if(org)org.addEventListener('click',e=>{e.stopPropagation();panel('orgp',`<h3>Viewing organisation</h3>${['Akij Resource','Akij Ispat','Akij Cement','Akij Essential'].map((x,i)=>`<div class="lrow" onclick="toast('Viewing ${x}')"><div><b>${x}</b><small>${i===0?'Currently selected':'Switch organisation'}</small></div></div>`).join('')}`)});
+const user=$('.userrow');if(user)user.addEventListener('click',e=>{e.stopPropagation();panel('userp',`<h3>Employee account</h3><div class="lrow"><div><b>My profile</b><small>Joining and confirmation dates</small></div></div><div class="lrow"><div><b>Change password</b><small>Keep your account safe</small></div></div><div class="lrow"><div><b>Log out</b><small>Sign out of PeopleDesk</small></div></div>`)});
+// search
+const search=$('.search input');
+if(search){const wrap=search.closest('.search');wrap.classList.add('searchwrap');const res=document.createElement('div');res.className='results';wrap.append(res);
+const items=$$('.navitem').map(n=>n.textContent.trim().replace(/\d+$/,'').trim());
+search.addEventListener('input',()=>{const q=search.value.toLowerCase();const hits=items.filter(x=>x.toLowerCase().includes(q));
+res.innerHTML=hits.length?hits.map(x=>`<button>${x}</button>`).join(''):'<button>No results found</button>';res.classList.toggle('open',!!q);
+res.querySelectorAll('button').forEach(b=>b.onclick=()=>{res.classList.remove('open');search.value='';const nav=$$('.navitem').find(n=>n.textContent.includes(b.textContent));if(nav)nav.click()})});
+search.addEventListener('blur',()=>setTimeout(()=>res.classList.remove('open'),200))}
+// calendar day click + month nav
+let monthOffset=0;const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function bindCells(){$$('.cell').forEach(c=>c.onclick=()=>{if(c.classList.contains('empty'))return;$$('.cell').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');
+const day=c.querySelector('b').textContent,status=c.querySelector('.pill')?.textContent||'';
+const sel=$('.selected');if(sel)sel.innerHTML=`<div><small>Selected day</small><b>${day} ${monthNames[(11+monthOffset+12)%12].slice(0,3)} 2026, ${status}</b></div><div><small>Check in</small><b>9:02 AM</b></div><div><small>Check out</small><b>6:26 PM</b></div><div><small>Total</small><b>9h 24m</b></div>`})}
+bindCells();
+$$('.monthnav button').forEach((b,i)=>b.onclick=()=>{monthOffset+=i===0?-1:1;const m=(11+monthOffset+12)%12;$('.monthnav span').textContent=monthNames[m]+' 2026';toast('Showing '+monthNames[m]+' 2026')});
+// segmented filters actually filter
+$$('.seg').forEach(seg=>seg.addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')return;const v=e.target.textContent.trim();const card=seg.closest('.card');
+if(card&&card.textContent.includes('My Applications')){card.querySelectorAll('tbody tr').forEach(r=>r.style.display=(v==='All'||r.textContent.includes(v))?'':'none')}
+if(card&&card.textContent.includes('Work Analytics')){const vals=v==='7 days'?[64,51,29]:[72,58,34];card.querySelectorAll('.bar i').forEach((bar,i)=>bar.style.width=vals[i]+'%');card.querySelectorAll('.barrow b').forEach((b,i)=>b.textContent=vals[i]+'%')}
+if(card&&card.textContent.includes('Notice Board')){toast('Showing notices from '+v)}}));
+// policy search filter
+const pol=$('input[placeholder="Search policies"]');
+if(pol)pol.addEventListener('input',()=>{const q=pol.value.toLowerCase();pol.closest('.card').querySelectorAll('.lrow').forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?'':'none')});
+// view-all links + rows
+$$('a.link,.footlink').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();toast(a.textContent.trim()+' opens the full list')}));
+$$('.lrow').forEach(r=>r.addEventListener('click',()=>{const t=r.querySelector('b')?.textContent;if(t)toast(t)}));
 </script></body></html>
