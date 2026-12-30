@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import {
-  ArrowRightLeft, BarChart3, Bell, BookOpen, CalendarClock, CalendarDays,
-  CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, Clock,
-  Database, FileClock, FileText, Gift, Headset, LayoutDashboard, LayoutGrid, Mail,
-  Megaphone, Menu, Plane, Route, Search, Settings, ShieldCheck, TrendingUp,
+  ArrowRightLeft, Bell, BookOpen, CalendarClock, CalendarDays,
+  CalendarOff, CalendarPlus, Check, ChevronLeft, ChevronRight, ClipboardCheck, Clock,
+  Database, FileCheck2, FileClock, FileText, Gift, Headset, LayoutDashboard, LayoutGrid,
+  LoaderCircle, Mail, Megaphone, Menu, PanelLeftClose, PanelLeftOpen, Plane, Route, Search,
+  Settings, ShieldCheck, TrendingUp,
   UserCheck, UserRound, Users, Wrench,
 } from 'lucide-react';
 import logoUrl from './peopledesk-logo.svg';
@@ -17,9 +18,9 @@ const MY_WORK = [
 ];
 const MODULES = [
   ['Employee Management', Users], ['Administration', Settings], ['Employee Self Service', UserRound],
-  ['Performance', BarChart3], ['IBOS ERP', Database], ['Google Admin Manager', Mail],
-  ['Communication Template', FileText], ['Akij Air', Plane], ['Handover Takeover', ArrowRightLeft],
-  ['Policy Checker', ShieldCheck],
+  ['Performance', TrendingUp], ['IBOS ERP', Database], ['Google Admin Manager', ShieldCheck],
+  ['Communication Template', Mail], ['Akij Air', Plane], ['Handover Takeover', ArrowRightLeft],
+  ['Policy Checker', FileCheck2],
 ];
 const ALL_NAV = [...MY_WORK, ...MODULES].map(([label]) => label);
 
@@ -41,11 +42,67 @@ const container = { hidden: {}, show: { transition: { staggerChildren: 0.03 } } 
 const item = { hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.18, ease: [0.2, 0, 0, 1] } } };
 
 function Seg({ options, value, onChange }) {
+  const layoutId = useId();
   return (
     <div className="seg" role="tablist">
       {options.map((o) => (
-        <button key={o} type="button" className={value === o ? 'on' : ''} onClick={() => onChange(o)}>{o}</button>
+        <button key={o} type="button" role="tab" aria-selected={value === o}
+          className={value === o ? 'on' : ''} onClick={() => onChange(o)}>
+          {value === o && (
+            <motion.span className="seg-pill" layoutId={layoutId}
+              transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }} />
+          )}
+          <span className="seg-label">{o}</span>
+        </button>
       ))}
+    </div>
+  );
+}
+
+function HoldToReject({ onReject }) {
+  const reduceMotion = useReducedMotion();
+  const [progress, setProgress] = useState(0);
+  const frame = useRef(null);
+  const started = useRef(0);
+  const done = useRef(false);
+  const stop = () => {
+    cancelAnimationFrame(frame.current);
+    if (!done.current) setProgress(0);
+  };
+  const start = () => {
+    if (done.current) return;
+    if (reduceMotion) { done.current = true; setProgress(1); onReject(); return; }
+    started.current = performance.now();
+    const tick = (now) => {
+      const next = Math.min(1, (now - started.current) / 600);
+      setProgress(next);
+      if (next >= 1) { done.current = true; onReject(); return; }
+      frame.current = requestAnimationFrame(tick);
+    };
+    frame.current = requestAnimationFrame(tick);
+  };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  return (
+    <button type="button" className="btn hold-btn" aria-label="Hold to reject"
+      onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(); } }}
+      onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') stop(); }}
+      onClick={(e) => e.preventDefault()}>
+      <span className="hold-fill" style={{ transform: `scaleX(${progress})` }} />
+      <span className="hold-label">Hold to reject</span>
+    </button>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="skeleton-wrap" aria-label="Loading dashboard" aria-busy="true">
+      <div className="grid actions">{[0,1,2,3].map((i) => <div key={i} className="skeleton-card short" />)}</div>
+      <div className="grid kpis">{[0,1,2,3].map((i) => <div key={i} className="skeleton-card" />)}</div>
+      <div className="grid row">
+        <div className="skeleton-card tall" />
+        <div className="stack"><div className="skeleton-card" /><div className="skeleton-card" /><div className="skeleton-card" /></div>
+      </div>
     </div>
   );
 }
@@ -77,6 +134,12 @@ export default function App() {
     ['Movement approval waiting', 'Official duty request'],
     ['Attendance correction waiting', 'Submitted today'],
   ]);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [submitState, setSubmitState] = useState('idle');
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const dashboardSeen = useRef(false);
+  const submitTimers = useRef([]);
+  const reduceMotion = useReducedMotion();
   const toastTimer = useRef(null);
   const rail = collapsed || narrow;
 
@@ -101,6 +164,17 @@ export default function App() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+
+  useEffect(() => {
+    if (page !== 'dashboard' || dashboardSeen.current) return;
+    dashboardSeen.current = true;
+    if (reduceMotion) return;
+    setDashboardLoading(true);
+    const t = setTimeout(() => setDashboardLoading(false), 500);
+    return () => clearTimeout(t);
+  }, [page, reduceMotion]);
+
+  useEffect(() => () => submitTimers.current.forEach(clearTimeout), []);
 
   const toast = (msg) => {
     setToastMsg(msg);
@@ -161,15 +235,41 @@ export default function App() {
   const modalContent = () => {
     if (!modal) return null;
     const submit = (text) => { setModal(null); toast(text); };
-    const wrap = (title, sub, body, primary, onPrimary) => (
+    const wrap = (title, sub, body, primary, onPrimary, isSubmit = false) => {
+      const runPrimary = () => {
+        if (!isSubmit || submitState !== 'idle') { if (!isSubmit) onPrimary(); return; }
+        if (reduceMotion) { onPrimary(); return; }
+        setSubmitState('progress');
+        submitTimers.current.push(setTimeout(() => {
+          setSubmitState('success');
+          submitTimers.current.push(setTimeout(() => { setSubmitState('idle'); onPrimary(); }, 450));
+        }, 650));
+      };
+      return (
       <>
         <h3>{title}</h3><p>{sub}</p>{body}
         <div className="btnrow">
-          <button className="btn" onClick={() => setModal(null)}>Cancel</button>
-          <button className="btn primary" onClick={onPrimary}>{primary}</button>
+          <button className="btn" disabled={submitState !== 'idle'} onClick={() => setModal(null)}>Cancel</button>
+          <button className={`btn primary submit-btn ${submitState}`} disabled={submitState !== 'idle'}
+            aria-live="polite" onClick={runPrimary}>
+            <AnimatePresence mode="wait" initial={false}>
+              {submitState === 'progress' ? (
+                <motion.span key="progress" className="submit-state" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }}>
+                  <LoaderCircle size={17} strokeWidth={1.75} className="spin" />Submitting
+                </motion.span>
+              ) : submitState === 'success' ? (
+                <motion.span key="success" className="submit-state" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+                  <Check size={17} strokeWidth={2} />Done
+                </motion.span>
+              ) : (
+                <motion.span key="idle" className="submit-state" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.12 }}>{primary}</motion.span>
+              )}
+            </AnimatePresence>
+          </button>
         </div>
       </>
-    );
+      );
+    };
     switch (modal) {
       case 'Apply for Leave':
         return wrap('Apply for Leave', 'Casual leave balance: 0 days remaining. You can still prepare a request.', <>
@@ -177,18 +277,18 @@ export default function App() {
           <Field label="From date"><input type="date" defaultValue="2027-01-05" /></Field>
           <Field label="To date"><input type="date" defaultValue="2027-01-06" /></Field>
           <Field label="Reason"><textarea placeholder="Write the reason" /></Field>
-        </>, 'Submit leave request', () => submit('Submit leave request submitted successfully'));
+        </>, 'Submit leave request', () => submit('Submit leave request submitted successfully'), true);
       case 'Movement':
         return wrap('Movement Request', 'Official duty outside the office.', <>
           <Field label="Date"><input type="date" defaultValue="2026-12-31" /></Field>
           <Field label="Place"><input placeholder="Where are you going?" /></Field>
           <Field label="Purpose"><textarea placeholder="Purpose of visit" /></Field>
-        </>, 'Submit movement request', () => submit('Submit movement request submitted successfully'));
+        </>, 'Submit movement request', () => submit('Submit movement request submitted successfully'), true);
       case 'Service Request':
         return wrap('Service Request', 'IT and admin help.', <>
           <Field label="Category"><Seg options={['IT Support', 'Admin', 'HR']} value={category} onChange={setCategory} /></Field>
           <Field label="Problem"><textarea placeholder="Describe the problem" /></Field>
-        </>, 'Submit service request', () => submit('Submit service request submitted successfully'));
+        </>, 'Submit service request', () => submit('Submit service request submitted successfully'), true);
       case 'Approval':
         return wrap('Approval', `${approvals.length} requests waiting for you. Oldest first.`, <>
           <AnimatePresence>
@@ -197,7 +297,7 @@ export default function App() {
                 <div><b>{title}</b><small>{sub}</small></div>
                 <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
                   <button className="btn" onClick={() => { setApprovals(approvals.filter(([t]) => t !== title)); toast('Approved'); }}>Approve</button>
-                  <button className="btn" onClick={() => { setApprovals(approvals.filter(([t]) => t !== title)); toast('Rejected'); }}>Reject</button>
+                  <HoldToReject onReject={() => { setApprovals((rows) => rows.filter(([t]) => t !== title)); toast('Rejected'); }} />
                 </span>
               </motion.div>
             ))}
@@ -251,10 +351,18 @@ export default function App() {
   };
 
   const overviewTiles = [
-    ['Dashboard', LayoutGrid], ['Employee Management', Users], ['Administration', Settings],
-    ['Approval', ClipboardCheck], ['Employee Self Service', UserRound], ['Performance Management System', BarChart3],
-    ['iBOS ERP', Database], ['Google Admin Manager', Mail], ['Communication Template', FileText],
-    ['Akij Air', Plane], ['Handover Takeover Agent', ArrowRightLeft], ['Policy Checker', ShieldCheck],
+    ['Dashboard', LayoutDashboard, 'Your day, attendance and tasks', '#E7F4EA', '#177A3B'],
+    ['Employee Management', Users, 'People, teams and records', '#E8F0F2', '#356B7A'],
+    ['Administration', Settings, 'Settings and system controls', '#ECEFF3', '#4B5B6B'],
+    ['Approval', ClipboardCheck, 'Requests waiting for you', '#E9F3E4', '#4E7A35'],
+    ['Employee Self Service', UserRound, 'Your profile and requests', '#EAF1F8', '#3E6391'],
+    ['Performance Management System', TrendingUp, 'Goals, reviews and growth', '#F3EFE3', '#7A6428'],
+    ['iBOS ERP', Database, 'Business data and operations', '#E9EAF3', '#555B8A'],
+    ['Google Admin Manager', ShieldCheck, 'Accounts and access control', '#E8F2F0', '#2F6F66'],
+    ['Communication Template', Mail, 'Ready-made message formats', '#F1EAF3', '#6E4E7E'],
+    ['Akij Air', Plane, 'Travel and flight services', '#EAF2F7', '#39708C'],
+    ['Handover Takeover Agent', ArrowRightLeft, 'Hand over work safely', '#F4EEE6', '#7A5C35'],
+    ['Policy Checker', FileCheck2, 'Check rules before you act', '#EAF4EC', '#2E7048'],
   ];
   const actions = [
     ['Apply for Leave', CalendarPlus, 'Balance: 0 days left'],
@@ -305,22 +413,30 @@ export default function App() {
           <header className="topbar">
             <button type="button" className="iconbtn" aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
               title={rail ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'} onClick={() => setCollapsed(!collapsed)}>
-              <I icon={Menu} />
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={rail ? 'open' : 'close'} className="toggle-icon"
+                  initial={{ opacity: 0, rotate: rail ? -35 : 35, x: rail ? -4 : 4 }}
+                  animate={{ opacity: 1, rotate: 0, x: 0 }}
+                  exit={{ opacity: 0, rotate: rail ? 35 : -35, x: rail ? 4 : -4 }}
+                  transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}>
+                  <I icon={rail ? PanelLeftOpen : PanelLeftClose} />
+                </motion.span>
+              </AnimatePresence>
             </button>
             <h1>{page === 'overview' ? 'Overview' : page === 'dashboard' ? 'Dashboard' : page}</h1>
-            <label className="search">
+            <motion.label className="search" animate={{ width: searchFocused ? 340 : 280 }} transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}>
               <I icon={Search} />
-              <input placeholder="Search people, modules, requests" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <input placeholder="Search people, modules, requests" value={query} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} onChange={(e) => setQuery(e.target.value)} />
               <AnimatePresence>
                 {query && (
-                  <motion.div className="results" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }}>
+                  <motion.div className="results" style={{ transformOrigin: "top right" }} initial={{ opacity: 0, y: -4, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4, scale: 0.97 }} transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}>
                     {searchHits.length ? searchHits.map((hit) => (
                       <button key={hit} type="button" onClick={() => { setQuery(''); openNav(hit); }}>{hit}</button>
                     )) : <button type="button">No results found</button>}
                   </motion.div>
                 )}
               </AnimatePresence>
-            </label>
+            </motion.label>
             <button type="button" className="support" onClick={() => setModal('Service Request')}>
               <I icon={Headset} /><span>Support</span>
             </button>
@@ -337,12 +453,12 @@ export default function App() {
                 <div className="eyebrow">Thursday, 31 December 2026</div>
                 <div className="greet">Hi, welcome to PeopleDesk</div>
                 <motion.section className="grid tiles" variants={container} initial="hidden" animate="show">
-                  {overviewTiles.map(([label, Icon]) => (
+                  {overviewTiles.map(([label, Icon, desc, tileBg, tileFg]) => (
                     <motion.button key={label} type="button" className="tile" variants={item}
                       whileHover={{ y: -3 }} whileTap={{ scale: 0.98 }} transition={{ duration: 0.16 }}
                       onClick={() => openNav(label === 'Performance Management System' ? 'Performance' : label === 'Handover Takeover Agent' ? 'Handover Takeover' : label === 'iBOS ERP' ? 'IBOS ERP' : label)}>
-                      <span className="tileicon"><I icon={Icon} size={22} /></span>
-                      <span>{label}</span>
+                      <span className="tileicon" style={{ background: tileBg, color: tileFg }}><I icon={Icon} size={26} /></span>
+                      <span className="tile-copy"><span className="tile-label">{label}</span><small>{desc}</small></span>
                     </motion.button>
                   ))}
                 </motion.section>
@@ -363,6 +479,7 @@ export default function App() {
               <>
             <div className="eyebrow">Thursday, 31 December 2026</div>
             <div className="greet">Hello, welcome back</div>
+            {dashboardLoading ? <DashboardSkeleton /> : (<>
 
             <motion.section className="grid actions" variants={container} initial="hidden" animate="show">
               {actions.map(([label, Icon, sub]) => (
@@ -526,6 +643,7 @@ export default function App() {
                 <div className="viewall"><button className="link" onClick={() => toast('View all notices opens the full list')}>View all notices</button></div>
               </motion.div>
             </motion.section>
+            </>)}
               </>
             )}
           </main>

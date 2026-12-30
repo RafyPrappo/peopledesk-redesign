@@ -115,3 +115,31 @@ td{padding:10px 6px;border-bottom:1px solid #EFF2EF;font-variant-numeric:tabular
 @media(max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{min-height:112px;padding:16px}}
 @media(max-width:420px){.tiles{grid-template-columns:minmax(0,1fr)}}
+
+/* WhatsApp micro-interactions + designed Overview icons */
+.seg button{position:relative;isolation:isolate}
+.seg-pill{position:absolute;inset:0;background:#fff;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.08);z-index:-1}
+.seg-label{position:relative;z-index:1;transition:color .18s ease}
+.seg button.on{background:transparent;box-shadow:none}
+.toggle-icon{display:grid;place-items:center}
+.search{transition:border-color .18s ease,box-shadow .18s ease}
+.search:focus-within{border-color:#9CC7A8;box-shadow:0 0 0 3px rgba(31,157,77,.10)}
+.submit-btn{min-width:150px;display:inline-flex;align-items:center;justify-content:center}
+.submit-btn:disabled{cursor:default;opacity:.92}
+.submit-state{display:inline-flex;align-items:center;gap:7px}
+.spin{animation:pd-spin .8s linear infinite}
+@keyframes pd-spin{to{transform:rotate(360deg)}}
+.hold-btn{position:relative;overflow:hidden;isolation:isolate;touch-action:none;user-select:none;-webkit-user-select:none}
+.hold-fill{position:absolute;inset:0;background:#FDE3E0;transform-origin:left center;transform:scaleX(0);z-index:-1}
+.hold-label{position:relative;z-index:1}
+.skeleton-wrap{display:grid;gap:0}
+.skeleton-card{border:1px solid var(--border);border-radius:12px;background:linear-gradient(100deg,#EEF2EE 40%,#F8FAF8 50%,#EEF2EE 60%);background-size:200% 100%;animation:pd-shimmer 1.1s ease-in-out infinite;min-height:112px}
+.skeleton-card.short{min-height:72px}.skeleton-card.tall{min-height:430px}
+@keyframes pd-shimmer{to{background-position:-200% 0}}
+.tile{min-height:148px;gap:16px}
+.tileicon{width:52px;height:52px;border-radius:14px;transition:transform .18s ease,box-shadow .18s ease}
+.tile:hover .tileicon{transform:scale(1.05);box-shadow:0 8px 20px rgba(23,33,26,.12)}
+.tile-copy{display:grid;gap:4px}
+.tile-label{font-size:15px;font-weight:680;line-height:1.3}
+.tile-copy small{color:var(--muted);font-size:12.5px;font-weight:500;line-height:1.4}
+@media(prefers-reduced-motion:reduce){.spin,.skeleton-card{animation:none!important}.tileicon{transition:none}}
