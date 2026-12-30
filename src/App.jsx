@@ -2,7 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRightLeft, Bell, BookOpen, CalendarClock, CalendarDays,
-  CalendarOff, CalendarPlus, Check, ChevronLeft, ChevronRight, ClipboardCheck, Clock,
+  CalendarOff, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Clock,
   Database, FileCheck2, FileClock, FileText, Gift, Headset, LayoutDashboard, LayoutGrid,
   LoaderCircle, Mail, Megaphone, Menu, PanelLeftClose, PanelLeftOpen, Plane, Route, Search,
   ArrowDown, ArrowUp, Building2, Pencil, Settings, ShieldCheck, TrendingUp, UserPlus, X,
@@ -114,6 +114,102 @@ const EMPLOYEES = [
 ];
 const initials = (name) => name.split(' ').map((w) => w[0]).slice(0, 2).join('');
 
+
+const SBU_DIRECTORY = ['Akij Resource','Akij Ispat','Akij Cement','Akij Essential','Akij Agro Feed','Akij Automobile','Akij Light Engineering','Akij Poly Fiber','Akij Readymix','Magnum Steel','Akij Air','Akij Ceramics','Akij Food and Beverage','Akij Jute Mills','Akij Particle Board','Akij Textile','Akij Glass','Akij Shipping','Akij Logistics','Akij Healthcare','Akij Education','Akij Housing','Akij Energy','Akij Plastics'];
+
+function SbuCombobox({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [highlight, setHighlight] = useState(0);
+  const [recent, setRecent] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('pd-recent-sbus') || '[]').filter((s) => SBU_DIRECTORY.includes(s)).slice(0, 3); }
+    catch { return []; }
+  });
+  const rootRef = useRef(null);
+  const inputRef = useRef(null);
+  const q = query.trim().toLowerCase();
+  const options = useMemo(() => {
+    if (q) {
+      const hits = SBU_DIRECTORY.filter((s) => s.toLowerCase().includes(q));
+      return [...('all sbus'.includes(q) ? [{ label: 'All SBUs', group: 'Scope' }] : []),
+        ...hits.map((label) => ({ label, group: 'SBUs' }))];
+    }
+    return [{ label: 'All SBUs', group: 'Scope' },
+      ...recent.map((label) => ({ label, group: 'Recent' })),
+      ...SBU_DIRECTORY.filter((s) => !recent.includes(s)).map((label) => ({ label, group: 'All SBUs A-Z' }))];
+  }, [q, recent]);
+  useEffect(() => { setHighlight(0); }, [query, open]);
+  useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => { if (!rootRef.current?.contains(e.target)) { setOpen(false); setQuery(''); } };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open]);
+  const choose = (label) => {
+    onChange(label);
+    if (label !== 'All SBUs') {
+      const next = [label, ...recent.filter((s) => s !== label)].slice(0, 3);
+      setRecent(next);
+      try { localStorage.setItem('pd-recent-sbus', JSON.stringify(next)); } catch { /* private mode */ }
+    }
+    setOpen(false); setQuery('');
+  };
+  const onKey = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((i) => Math.min(options.length - 1, i + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlight((i) => Math.max(0, i - 1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (options[highlight]) choose(options[highlight].label); }
+    else if (e.key === 'Escape') { setOpen(false); setQuery(''); }
+  };
+  let lastGroup = '';
+  return (
+    <div className="sbu-combo" ref={rootRef}>
+      <button type="button" className="sbu-combo-btn" aria-haspopup="listbox" aria-expanded={open}
+        onClick={() => setOpen(!open)}>
+        <I icon={Building2} size={15} />
+        <span>{value === 'All SBUs' ? 'All SBUs (optional)' : value}</span>
+        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.16 }} className="sbu-chev">
+          <I icon={ChevronDown} size={16} />
+        </motion.span>
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div className="sbu-panel" role="listbox" aria-label="Filter by SBU"
+            initial={{ opacity: 0, y: -4, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }} transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
+            style={{ transformOrigin: 'top left' }}>
+            <label className="sbu-search">
+              <I icon={Search} size={16} />
+              <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKey}
+                placeholder="Type to shorten the SBU list" aria-label="Search SBUs" />
+              {query && <button type="button" className="iconbtn" aria-label="Clear SBU search" onClick={() => setQuery('')}><I icon={X} size={14} /></button>}
+            </label>
+            <div className="sbu-options">
+              {options.length === 0 && <div className="sbu-empty">No SBU matches '{query}'</div>}
+              {options.map((opt, i) => {
+                const head = opt.group !== lastGroup ? opt.group : null;
+                lastGroup = opt.group;
+                return (
+                  <React.Fragment key={`${opt.group}-${opt.label}`}>
+                    {head && <div className="sbu-group">{head}</div>}
+                    <button type="button" role="option" aria-selected={value === opt.label}
+                      className={`sbu-option ${i === highlight ? 'hl' : ''} ${value === opt.label ? 'on' : ''}`}
+                      onMouseEnter={() => setHighlight(i)} onClick={() => choose(opt.label)}>
+                      <span>{opt.label}</span>
+                      {value === opt.label && <I icon={Check} size={16} />}
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+            <div className="sbu-foot">Sample list: {SBU_DIRECTORY.length} of 72 SBUs in this prototype. Real list loads from PeopleDesk.</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 function AdministrationPage({ toast }) {
   const [section, setSection] = useState('Users Info');
   const [query, setQuery] = useState('');
@@ -185,13 +281,7 @@ function AdministrationPage({ toast }) {
                 {query && <button type="button" className="iconbtn" aria-label="Clear search" onClick={() => setQuery('')}><I icon={X} size={16} /></button>}
               </label>
               <div className="admin-filters">
-                <div className="sbu-chips" role="group" aria-label="Filter by SBU (optional)">
-                  <span className="filter-label"><I icon={Building2} size={15} />SBU (optional)</span>
-                  {['All SBUs', ...SBUS].map((option) => (
-                    <button key={option} type="button" aria-pressed={sbu === option}
-                      className={`chip ${sbu === option ? 'on' : ''}`} onClick={() => setSbu(option)}>{option}</button>
-                  ))}
-                </div>
+                <SbuCombobox value={sbu} onChange={setSbu} />
                 <Seg options={['All', 'Active', 'Inactive']} value={status} onChange={setStatus} />
                 {isFiltered && <button type="button" className="link" onClick={clear}>Clear filters</button>}
               </div>
@@ -663,7 +753,7 @@ export default function App() {
             </button>
           </header>
 
-          <main className="content">
+          <main className={`content ${page === 'Administration' ? 'content-wide' : ''}`}>
             {page === 'overview' && (
               <>
                 <div className="eyebrow">Thursday, 31 December 2026</div>
