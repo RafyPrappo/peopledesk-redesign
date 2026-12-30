@@ -4,7 +4,7 @@ import {
   ArrowRightLeft, Bell, BookOpen, CalendarClock, CalendarDays,
   CalendarOff, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Clock,
   Database, FileCheck2, FileClock, FileText, Gift, Headset, LayoutDashboard, LayoutGrid,
-  LoaderCircle, Mail, Megaphone, Menu, Plane, Route, Search,
+  KeyRound, LoaderCircle, LogOut, Mail, Megaphone, Menu, Plane, Route, Search,
   ArrowDown, ArrowUp, Building2, Pencil, Settings, ShieldCheck, TrendingUp, UserPlus, X,
   UserCheck, UserRound, Users, Wrench,
 } from 'lucide-react';
@@ -644,11 +644,14 @@ export default function App() {
         ))}
       </>
     );
-    if (panel === 'user' || panel === 'profile') return (
+    if (panel === 'profile') return (
       <>
         <h3>Employee account</h3>
-        {[['My profile', 'Joining and confirmation dates'], ['Change password', 'Keep your account safe'], ['Log out', 'Sign out of PeopleDesk']].map(([t, s]) => (
-          <div key={t} className="lrow" onClick={() => toast(t)}><div><b>{t}</b><small>{s}</small></div></div>
+        {[['My profile', 'Joining and confirmation dates', UserRound], ['Change password', 'Keep your account safe', KeyRound], ['Log out', 'Sign out of PeopleDesk', LogOut]].map(([t, s, Icon]) => (
+          <button key={t} type="button" className="lrow profile-row" onClick={() => { setPanel(null); toast(t); }}>
+            <span className="licon"><I icon={Icon} size={16} /></span>
+            <span><b>{t}</b><small>{s}</small></span>
+          </button>
         ))}
       </>
     );
@@ -706,13 +709,6 @@ export default function App() {
           </button>
           {navGroup('My Work', MY_WORK)}
           {navGroup('All Modules', MODULES)}
-          <div className="sidefoot">
-            <button type="button" className="userrow" title="Employee account"
-              onClick={(e) => { e.stopPropagation(); setPanel(panel === 'user' ? null : 'user'); }}>
-              <span className="avatar">A</span>
-              <motion.div {...labelMotion} aria-hidden={rail}><b>Employee account</b><small>PeopleDesk</small></motion.div>
-            </button>
-          </div>
         </aside>
         <motion.button
           type="button"
@@ -969,8 +965,8 @@ export default function App() {
 
         <AnimatePresence>
           {panel && (
-            <motion.div key={panel} className={`panel ${panel === 'org' ? 'left' : ''} ${panel === 'user' ? 'left user' : ''}`}
-              initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }}
+            <motion.div key={panel} className={`panel ${panel === 'org' ? 'left' : ''} ${panel === 'profile' ? 'profile-panel' : ''}`}
+              initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }} style={{ transformOrigin: panel === 'org' ? 'top left' : 'top right' }}
               onClick={(e) => e.stopPropagation()}>
               {panelContent()}
             </motion.div>
