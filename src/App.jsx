@@ -6,7 +6,7 @@ import {
   Database, FileCheck2, FileClock, FileText, Gift, Headset, LayoutDashboard, LayoutGrid,
   KeyRound, LoaderCircle, LogOut, Mail, Megaphone, Menu, Plane, Route, Search,
   ArrowDown, ArrowUp, Building2, Pencil, Settings, ShieldCheck, TrendingUp, UserPlus, X,
-  UserCheck, UserRound, Users, Wrench,
+  UserCheck, UserRound, Users, Wrench, Eye, EyeOff, RotateCcw, ShieldAlert, TriangleAlert,
 } from 'lucide-react';
 import logoUrl from './peopledesk-logo.svg';
 
@@ -210,7 +210,362 @@ function SbuCombobox({ value, onChange }) {
   );
 }
 
-function AdministrationPage({ toast }) {
+const ROLE_DEFS = [
+  { id: 'default', name: 'Default', desc: 'Everyone who has no special role', users: 'Sample: about 1,240 fallback users', tone: 'amber',
+    warning: 'Careful: changes here affect all fallback users, including new joiners with no special role.' },
+  { id: 'administration', name: 'Administration', desc: 'Full system access', users: 'Sample: 6 administrators', tone: 'red',
+    warning: 'Highest risk: this role can change system settings and other people\u2019s access. Give edit access only when truly needed.' },
+];
+const F = (name, desc, sensitive = false) => ({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, desc, sensitive });
+const ROLE_MODULES = [
+  { name: 'Employee Management', features: [F('Employee Profile', 'See and update employee records'), F('Attendance', 'Daily attendance and corrections'), F('Leave', 'Leave balances and applications'), F('Movement', 'Official duty movement requests')] },
+  { name: 'Administration', features: [F('Users Info', 'Employee login accounts and roles', true), F('Feature Assign To Role', 'Decide what each role can see and edit', true), F('User Role Extension', 'Extend a user\u2019s role access', true), F('Common Approval Pipeline', 'Who approves what', true)] },
+  { name: 'Approval', features: [F('Leave Approval', 'Approve or reject leave requests', true), F('Salary Approval', 'Approve salary changes', true), F('Movement Approval', 'Approve movement requests', true), F('Requisition Approval', 'Approve staff requisitions', true)] },
+  { name: 'Employee Self Service', features: [F('My Profile', 'Own profile details'), F('My Attendance', 'Own attendance record'), F('Leave Application', 'Apply for own leave'), F('My Payslip', 'Own monthly payslip', true)] },
+  { name: 'Compensation & Benefits', features: [F('Employee Salary', 'Salary assigned to each employee', true), F('Salary Generate', 'Generate monthly salary', true), F('Salary Disburse', 'Pay salary to bank accounts', true), F('Bank Advice', 'Bank payment advice file', true), F('Pay Slip', 'Employee pay slips', true), F('Employee Loan', 'Loans and settlements', true)] },
+  { name: 'Performance Management System', features: [F('Evaluation Criteria', 'Appraisal criteria setup'), F('Goals and KPI', 'Goals and KPI tracking'), F('Appraisal', 'Performance appraisal forms', true)] },
+  { name: 'iBOS ERP', features: [F('ERP Dashboard', 'Open iBOS ERP home'), F('ERP Reports', 'ERP report access'), F('ERP Configuration', 'ERP settings', true)] },
+  { name: 'Google Admin Manager', features: [F('Admin Chat', 'Chat with Google admin support'), F('Account Requests', 'Request Google accounts'), F('Access Review', 'Review account access', true)] },
+  { name: 'Communication Template', features: [F('Template Finder', 'Find ready-made message formats'), F('Create Template', 'Create new templates'), F('Edit Template', 'Change existing templates')] },
+  { name: 'Handover Takeover', features: [F('Handover Request', 'Hand over work to another employee'), F('Takeover Approval', 'Accept handed-over work', true), F('Handover History', 'Past handover records')] },
+  { name: 'Policy Checker', features: [F('Check Policy', 'Check rules before acting'), F('Policy Library', 'Company policy documents'), F('Policy Settings', 'Change checker rules', true)] },
+];
+const ALL_FEATURES = ROLE_MODULES.flatMap((m) => m.features.map((f) => ({ ...f, module: m.name })));
+const permOf = (level, hidden = false) => ({ level, hidden });
+function initialPerms() {
+  const blank = () => Object.fromEntries(ALL_FEATURES.map((f) => [f.id, permOf('none')]));
+  const def = blank(); const adm = blank();
+  ['my-profile', 'my-attendance'].forEach((id) => { def[id] = permOf('view'); });
+  def['leave-application'] = permOf('edit'); def['my-payslip'] = permOf('view');
+  def['check-policy'] = permOf('view'); def['policy-library'] = permOf('view');
+  ALL_FEATURES.forEach((f) => { adm[f.id] = permOf('edit'); });
+  adm['salary-disburse'] = permOf('view');
+  return { default: def, administration: adm };
+}
+const LEVEL_LABEL = { none: 'No access', view: 'View only', edit: 'View + Edit' };
+
+function PermSeg({ feature, value, disabled, onChange }) {
+  const layoutId = useId();
+  return (
+    <div className="perm-seg" role="radiogroup" aria-label={`Permission for ${feature.name}`}>
+      {['none', 'view', 'edit'].map((lvl) => (
+        <button key={lvl} type="button" role="radio" aria-checked={value === lvl} disabled={disabled}
+          className={`${value === lvl ? 'on' : ''} ${lvl === 'edit' && feature.sensitive ? 'risky' : ''}`}
+          onClick={() => onChange(lvl)}>
+          {value === lvl && <motion.span className="seg-pill" layoutId={layoutId} transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }} />}
+          <span className="seg-label">{LEVEL_LABEL[lvl]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function HoldConfirm({ label, onConfirm }) {
+  const reduceMotion = useReducedMotion();
+  const [progress, setProgress] = useState(0);
+  const frame = useRef(null); const started = useRef(0); const done = useRef(false);
+  const stop = () => { cancelAnimationFrame(frame.current); if (!done.current) setProgress(0); };
+  const start = () => {
+    if (done.current) return;
+    if (reduceMotion) { done.current = true; setProgress(1); onConfirm(); return; }
+    started.current = performance.now();
+    const tick = (now) => {
+      const next = Math.min(1, (now - started.current) / 600);
+      setProgress(next);
+      if (next >= 1) { done.current = true; onConfirm(); return; }
+      frame.current = requestAnimationFrame(tick);
+    };
+    frame.current = requestAnimationFrame(tick);
+  };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  return (
+    <button type="button" className="btn hold-btn danger" aria-label={`${label}, press and hold to confirm`}
+      onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(); } }}
+      onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') stop(); }}
+      onClick={(e) => e.preventDefault()}>
+      <span className="hold-fill" style={{ transform: `scaleX(${progress})` }} />
+      <span className="hold-label">{label} (hold)</span>
+    </button>
+  );
+}
+
+function ModuleCombobox({ value, onChange, disabled }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const rootRef = useRef(null); const inputRef = useRef(null);
+  const hits = ROLE_MODULES.filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()));
+  useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => { if (!rootRef.current?.contains(e.target)) { setOpen(false); setQuery(''); } };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open]);
+  return (
+    <div className="sbu-combo module-combo" ref={rootRef}>
+      <button type="button" className="sbu-combo-btn module-combo-btn" disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
+        onClick={() => setOpen(!open)}>
+        <I icon={LayoutGrid} size={15} /><span>{value}</span>
+        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.16 }} className="sbu-chev"><I icon={ChevronDown} size={16} /></motion.span>
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div className="sbu-panel" role="listbox" aria-label="Choose a module"
+            initial={{ opacity: 0, y: -4, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }} style={{ transformOrigin: 'top left' }}>
+            <label className="sbu-search"><I icon={Search} size={16} />
+              <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); setQuery(''); } if (e.key === 'Enter' && hits[0]) { onChange(hits[0].name); setOpen(false); setQuery(''); } }}
+                placeholder="Type to shorten the module list" aria-label="Search modules" />
+            </label>
+            <div className="sbu-options">
+              {hits.length === 0 && <div className="sbu-empty">No module matches '{query}'</div>}
+              {hits.map((m) => (
+                <button key={m.name} type="button" role="option" aria-selected={value === m.name}
+                  className={`sbu-option ${value === m.name ? 'on' : ''}`}
+                  onClick={() => { onChange(m.name); setOpen(false); setQuery(''); }}>
+                  <span>{m.name}<small className="module-count">{m.features.length} features</small></span>
+                  {value === m.name && <I icon={Check} size={16} />}
+                </button>
+              ))}
+            </div>
+            <div className="sbu-foot">11 modules. Features appear after you choose a module.</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function FeatureAssignPage({ toast }) {
+  const [roleId, setRoleId] = useState(null);
+  const [moduleName, setModuleName] = useState('Compensation & Benefits');
+  const [featureQuery, setFeatureQuery] = useState('');
+  const [perms, setPerms] = useState(initialPerms);
+  const [baseline, setBaseline] = useState(initialPerms);
+  const [reviewing, setReviewing] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const role = ROLE_DEFS.find((r) => r.id === roleId) || null;
+  const current = roleId ? perms[roleId] : null;
+  const base = roleId ? baseline[roleId] : null;
+  const changes = useMemo(() => {
+    if (!roleId) return [];
+    return ALL_FEATURES.filter((f) => {
+      const a = base[f.id]; const b = current[f.id];
+      return a.level !== b.level || a.hidden !== b.hidden;
+    }).map((f) => ({ feature: f, from: base[f.id], to: current[f.id],
+      kind: base[f.id].level === 'none' && current[f.id].level !== 'none' ? 'added'
+        : base[f.id].level !== 'none' && current[f.id].level === 'none' ? 'removed' : 'changed',
+      risky: f.sensitive && current[f.id].level === 'edit' && base[f.id].level !== 'edit' }));
+  }, [roleId, perms, baseline]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = changes.length > 0;
+  const granted = roleId ? ALL_FEATURES.filter((f) => current[f.id].level !== 'none' && !current[f.id].hidden) : [];
+  const viewCount = granted.filter((f) => current[f.id].level === 'view').length;
+  const editCount = granted.filter((f) => current[f.id].level === 'edit').length;
+  const hiddenCount = roleId ? ALL_FEATURES.filter((f) => current[f.id].hidden).length : 0;
+  const moduleFeatures = (ROLE_MODULES.find((m) => m.name === moduleName)?.features || [])
+    .filter((f) => f.name.toLowerCase().includes(featureQuery.trim().toLowerCase()));
+  const setPerm = (fid, patch) => setPerms((p) => ({ ...p, [roleId]: { ...p[roleId], [fid]: { ...p[roleId][fid], ...patch } } }));
+  const bulkView = () => setPerms((p) => {
+    const next = { ...p[roleId] };
+    moduleFeatures.forEach((f) => { next[f.id] = { ...next[f.id], level: 'view' }; });
+    return { ...p, [roleId]: next };
+  });
+  const confirmSave = () => {
+    setBaseline((b) => ({ ...b, [roleId]: JSON.parse(JSON.stringify(perms[roleId])) }));
+    setReviewing(false);
+    toast('Prototype: nothing was saved');
+  };
+  const confirmDiscard = () => {
+    setPerms((p) => ({ ...p, [roleId]: JSON.parse(JSON.stringify(baseline[roleId])) }));
+    setDiscarding(false);
+    toast('Changes discarded');
+  };
+  const anyRisky = changes.some((c) => c.risky);
+  const describe = (p) => `${LEVEL_LABEL[p.level]}${p.hidden ? ', hidden' : ''}`;
+
+  return (
+    <div className="fa-layout">
+      <div className="fa-main">
+        <motion.div className="card fa-card" variants={item} initial="hidden" animate="show">
+          <div className="cardhead">
+            <h2><I icon={ShieldCheck} />Feature Assign To Role{dirty && <span className="unsaved-dot" title="Unsaved changes" aria-label="Unsaved changes" />}</h2>
+            <span className="spacer" />
+            {dirty && <span className="fa-dirty-note">{changes.length} unsaved change{changes.length === 1 ? '' : 's'}</span>}
+          </div>
+          <p className="fa-intro">Decide what a role can see and edit. Nothing changes until you review and confirm. Every change is recorded in the audit log.</p>
+          <h3 className="fa-step"><span>1</span>Who gets access?</h3>
+          <div className="role-cards" role="radiogroup" aria-label="Choose a role">
+            {ROLE_DEFS.map((r) => (
+              <button key={r.id} type="button" role="radio" aria-checked={roleId === r.id}
+                className={`role-card ${roleId === r.id ? 'on' : ''}`} onClick={() => setRoleId(r.id)}>
+                <span className="role-card-top"><b>{r.name}</b>{roleId === r.id && <span className="role-check"><I icon={Check} size={14} /></span>}</span>
+                <small>{r.desc}</small>
+                <small className="role-users">{r.users}</small>
+                <span className={`role-warning ${r.tone}`}><I icon={TriangleAlert} size={14} />{r.warning}</span>
+              </button>
+            ))}
+          </div>
+        </motion.div>
+
+        <motion.div className="card fa-card" variants={item} initial="hidden" animate="show">
+          <h3 className="fa-step"><span>2</span>What can they do?</h3>
+          {!role ? (
+            <div className="empty-state fa-empty">
+              <span className="tileicon"><I icon={ShieldAlert} size={22} /></span>
+              <h3>Choose a role first</h3>
+              <p>Features stay locked until you pick who gets access in step 1. This stops access being given to the wrong role by mistake.</p>
+            </div>
+          ) : (
+            <>
+              <div className="fa-controls">
+                <ModuleCombobox value={moduleName} onChange={(m) => { setModuleName(m); setFeatureQuery(''); }} />
+                <label className="fa-search"><I icon={Search} size={16} />
+                  <input value={featureQuery} onChange={(e) => setFeatureQuery(e.target.value)}
+                    placeholder="Search features in this module" aria-label="Search features" />
+                  {featureQuery && <button type="button" className="iconbtn" aria-label="Clear feature search" onClick={() => setFeatureQuery('')}><I icon={X} size={14} /></button>}
+                </label>
+                <button type="button" className="btn fa-bulk" disabled={moduleFeatures.length === 0} onClick={bulkView}>
+                  <I icon={Eye} size={15} />Set all visible to View only
+                </button>
+              </div>
+              <p className="fa-safe-note"><I icon={ShieldCheck} size={14} />There is no bulk Edit button on purpose. Edit access is given one feature at a time.</p>
+              {moduleFeatures.length === 0 ? (
+                <div className="empty-state fa-empty">
+                  <span className="tileicon"><I icon={Search} size={22} /></span>
+                  <h3>No feature matches '{featureQuery}'</h3>
+                  <p>Check the spelling, or clear the search to see every feature in {moduleName}.</p>
+                  <button type="button" className="btn primary" onClick={() => setFeatureQuery('')}>Clear search</button>
+                </div>
+              ) : (
+                <div className="feature-list">
+                  {moduleFeatures.map((f) => {
+                    const p = current[f.id];
+                    const changed = base[f.id].level !== p.level || base[f.id].hidden !== p.hidden;
+                    return (
+                      <div key={f.id} className={`feature-row ${p.hidden ? 'is-hidden' : ''} ${changed ? 'is-changed' : ''}`}>
+                        <div className="feature-copy">
+                          <b>{f.name}{f.sensitive && <span className="sensitive-badge">Sensitive</span>}{changed && <span className="changed-badge">Changed</span>}</b>
+                          <small>{f.desc}</small>
+                          <label className="hide-toggle">
+                            <button type="button" role="switch" aria-checked={p.hidden} aria-label={`Hide ${f.name} for ${role.name}`}
+                              className={`switch ${p.hidden ? 'on' : ''}`} onClick={() => setPerm(f.id, { hidden: !p.hidden })}>
+                              <motion.span className="switch-knob" layout transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }} />
+                            </button>
+                            <span><b>Hide this feature</b><small>Removes it from menus even if access is given. Use for features this role should never see listed.</small></span>
+                          </label>
+                        </div>
+                        <PermSeg feature={f} value={p.level} onChange={(lvl) => setPerm(f.id, { level: lvl })} />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </motion.div>
+      </div>
+
+      <motion.aside className="card fa-preview" variants={item} initial="hidden" animate="show" aria-label="Access preview">
+        <h3><I icon={Eye} size={16} />Preview</h3>
+        {!role ? (
+          <div className="fa-preview-empty">
+            <span className="tileicon"><I icon={Users} size={20} /></span>
+            <p>Pick a role in step 1 and this panel shows exactly what that role will see, before anything is saved.</p>
+          </div>
+        ) : (
+          <>
+            <p className="fa-preview-title"><b>{role.name}</b> role will see:</p>
+            <div className="fa-counts">
+              <span><b>{viewCount}</b> View only</span>
+              <span><b>{editCount}</b> View + Edit</span>
+              <span><b>{hiddenCount}</b> Hidden</span>
+            </div>
+            <p className={`role-warning ${role.tone}`}><I icon={TriangleAlert} size={14} />{role.users}. {role.warning}</p>
+            {granted.length === 0 ? (
+              <p className="fa-none">No features granted. This role sees an empty menu.</p>
+            ) : (
+              <div className="fa-granted">
+                {granted.map((f) => (
+                  <div key={f.id} className="fa-granted-row">
+                    <span><b>{f.name}</b><small>{f.module}</small></span>
+                    <span className={`pill ${current[f.id].level === 'edit' ? (f.sensitive ? 'absent' : 'pending') : 'approved'}`}>
+                      {current[f.id].level === 'edit' ? 'Edit' : 'View'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="fa-summary">
+              <h4>Change summary</h4>
+              {dirty ? (
+                <p>{changes.filter((c) => c.kind === 'added').length} added, {changes.filter((c) => c.kind === 'removed').length} removed, {changes.filter((c) => c.kind === 'changed').length} changed. Not saved yet.</p>
+              ) : <p>No changes yet. The preview matches the current saved access.</p>}
+            </div>
+            <div className="fa-actions">
+              <button type="button" className="btn" disabled={!dirty} onClick={() => setDiscarding(true)}>
+                <I icon={RotateCcw} size={15} />Discard changes
+              </button>
+              <button type="button" className="btn primary" disabled={!dirty} onClick={() => setReviewing(true)}>
+                Review changes{dirty ? ` (${changes.length})` : ''}
+              </button>
+            </div>
+            <p className="prototype-note">Prototype with sample data. Saving is disabled, no real access is changed.</p>
+          </>
+        )}
+      </motion.aside>
+
+      <AnimatePresence>
+        {reviewing && role && (
+          <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={(e) => { if (e.target === e.currentTarget) setReviewing(false); }}>
+            <motion.div className="modal fa-modal" role="dialog" aria-label="Review access changes"
+              initial={{ opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98 }}
+              transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}>
+              <h3>Review changes for {role.name}</h3>
+              <p>{role.users}. Check every line before confirming. This list goes into the audit log with your name and time.</p>
+              {anyRisky && <p className="role-warning red"><I icon={ShieldAlert} size={15} />Sensitive edit access is being granted. Press and hold the confirm button to prove this is intentional.</p>}
+              <div className="fa-change-list">
+                {changes.map((c) => (
+                  <div key={c.feature.id} className={`fa-change-row ${c.risky ? 'risky' : ''}`}>
+                    <span><b>{c.feature.name}</b>{c.feature.sensitive && <span className="sensitive-badge">Sensitive</span>}
+                      <small>{c.feature.module}</small></span>
+                    <span className="fa-change-arrow">{describe(c.from)} <I icon={ArrowRightLeft} size={13} /> <b>{describe(c.to)}</b></span>
+                  </div>
+                ))}
+              </div>
+              <div className="btnrow">
+                <button type="button" className="btn" onClick={() => setReviewing(false)}>Go back</button>
+                {anyRisky
+                  ? <HoldConfirm label="Confirm sensitive changes" onConfirm={confirmSave} />
+                  : <button type="button" className="btn primary" onClick={confirmSave}>Confirm changes</button>}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+        {discarding && role && (
+          <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={(e) => { if (e.target === e.currentTarget) setDiscarding(false); }}>
+            <motion.div className="modal" role="dialog" aria-label="Discard changes"
+              initial={{ opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98 }}
+              transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}>
+              <h3>Discard {changes.length} unsaved change{changes.length === 1 ? '' : 's'}?</h3>
+              <p>{role.name} access goes back to the last saved state. Nothing has been saved yet, so no one is affected.</p>
+              <div className="btnrow">
+                <button type="button" className="btn" onClick={() => setDiscarding(false)}>Keep editing</button>
+                <button type="button" className="btn primary" onClick={confirmDiscard}>Discard changes</button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+
+function AdministrationPage({ toast, onSectionChange }) {
   const [section, setSection] = useState('Users Info');
   const [query, setQuery] = useState('');
   const [sbu, setSbu] = useState('All SBUs');
@@ -245,24 +600,26 @@ function AdministrationPage({ toast }) {
     <div className="admin-layout">
       <motion.aside className="card admin-menu" variants={item} initial="hidden" animate="show" aria-label="Administration menu">
         <div className="glabel" style={{ paddingLeft: 10 }}>Role Management</div>
-        {['Users Info', 'User Role Extension', 'User Role Manager'].map((label) => (
+        {['Users Info', 'Feature Assign To Role', 'User Role Extension', 'User Role Manager'].map((label) => (
           <button key={label} type="button" className={`navitem ${section === label ? 'active' : ''}`}
-            aria-current={section === label ? 'page' : undefined} onClick={() => setSection(label)}>
-            <I icon={label === 'Users Info' ? Users : label === 'User Role Extension' ? ArrowRightLeft : ShieldCheck} />
+            aria-current={section === label ? 'page' : undefined} onClick={() => { setSection(label); onSectionChange?.(label); }}>
+            <I icon={label === 'Users Info' ? Users : label === 'Feature Assign To Role' ? ShieldCheck : label === 'User Role Extension' ? ArrowRightLeft : Settings} />
             <span>{label}</span>
           </button>
         ))}
-        <p className="admin-menu-note">Search works across every SBU. You do not need to select an SBU first, enroll numbers are unique.</p>
+        <p className="admin-menu-note">Enroll search works across every SBU. Role access changes always need review before saving.</p>
       </motion.aside>
 
       <div className="admin-main">
-        {section !== 'Users Info' ? (
+        {section === 'Feature Assign To Role' ? (
+          <FeatureAssignPage toast={toast} />
+        ) : section !== 'Users Info' ? (
           <motion.div className="card placeholder" variants={item} initial="hidden" animate="show">
             <span className="tileicon"><I icon={ShieldCheck} size={22} /></span>
             <h2>{section}</h2>
             <p>Coming in next step. Users Info is being redesigned first, this section follows after your review.</p>
             <div className="btnrow" style={{ justifyContent: 'flex-start' }}>
-              <button className="btn primary" onClick={() => setSection('Users Info')}>Back to Users Info</button>
+              <button className="btn primary" onClick={() => { setSection('Users Info'); onSectionChange?.('Users Info'); }}>Back to Users Info</button>
             </div>
           </motion.div>
         ) : (
@@ -422,6 +779,7 @@ export default function App() {
   const [narrow, setNarrow] = useState(false);
   const [active, setActive] = useState('Dashboard');
   const [page, setPage] = useState('overview');
+  const [adminSection, setAdminSection] = useState('Users Info');
   const [panel, setPanel] = useState(null); // notif | org | user
   const [modal, setModal] = useState(null); // form key or module label
   const [toastMsg, setToastMsg] = useState('');
@@ -494,6 +852,7 @@ export default function App() {
     setPanel(null);
     if (label === 'Dashboard') { setPage('dashboard'); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (FORM_LABELS.includes(label)) { setModal(label); return; }
+    if (label === 'Administration') setAdminSection('Users Info');
     setPage(label);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -733,7 +1092,7 @@ export default function App() {
 
         <div className="main">
           <header className="topbar">
-            <h1>{page === 'overview' ? 'Overview' : page === 'dashboard' ? 'Dashboard' : page}</h1>
+            <h1>{page === 'overview' ? 'Overview' : page === 'dashboard' ? 'Dashboard' : page === 'Administration' ? `Administration · ${adminSection}` : page}</h1>
             <motion.label className="search" animate={{ width: searchFocused ? 340 : 280 }} transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}>
               <I icon={Search} />
               <input placeholder="Search people, modules, requests" value={query} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)} onChange={(e) => setQuery(e.target.value)} />
@@ -777,7 +1136,7 @@ export default function App() {
                 </motion.section>
               </>
             )}
-            {page === 'Administration' && <AdministrationPage toast={toast} />}
+            {page === 'Administration' && <AdministrationPage toast={toast} onSectionChange={setAdminSection} />}
             {page !== 'overview' && page !== 'dashboard' && page !== 'Administration' && (
               <motion.div className="card placeholder" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
                 <span className="tileicon"><I icon={LayoutGrid} size={22} /></span>
